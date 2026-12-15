@@ -1,0 +1,11 @@
+{
+  "expo": {
+    "name": "Midnight Society",
+    "slug": "midnight-society",
+    "scheme": "midnightsociety",
+    "version": "0.1.0",
+    "plugins": ["expo-router", "expo-dev-client"],
+    "android": { "package": "com.midnightsociety.app" },
+    "ios": { "bundleIdentifier": "com.midnightsociety.app" }
+  }
+}
