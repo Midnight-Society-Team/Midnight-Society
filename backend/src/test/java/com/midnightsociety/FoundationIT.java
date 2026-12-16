@@ -17,10 +17,11 @@ class FoundationIT {
 
     @Test
     void migratesPostgresAndRestrictsDocumentation() throws Exception {
-        try (var db = new PostgreSQLContainer("postgres:17-alpine")) {
+        try (var db = new PostgreSQLContainer("postgres:17-alpine").withUsername("midnight")) {
             db.start();
             for (String profile : new String[]{"test", "local", "prod"}) {
                 try (var app = SpringApplication.run(MidnightApplication.class,
+                        "--identity.secret=" + java.util.UUID.randomUUID(),
                         "--spring.profiles.active=" + profile, "--server.port=0",
                         "--spring.datasource.url=" + db.getJdbcUrl(),
                         "--spring.datasource.username=" + db.getUsername(),
@@ -28,8 +29,9 @@ class FoundationIT {
                     try (var connection = app.getBean(DataSource.class).getConnection();
                          var statement = connection.createStatement();
                          var result = statement.executeQuery(
-                                 "select 1 from flyway_schema_history where version='1' and success"
+                                 "select 1 from public.flyway_schema_history where version in ('1','2') and success"
                                  + " and to_regnamespace('midnight') is not null")) {
+                        assertTrue(result.next());
                         assertTrue(result.next());
                     }
                     var base = "http://localhost:" + app.getEnvironment().getRequiredProperty("local.server.port");
