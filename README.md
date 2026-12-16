@@ -1,6 +1,6 @@
 # Midnight Society · MS-01
 
-Dört kişilik ekibin ücretsiz 2D çok oyunculu mobil oyun projesi. İlk mod Vampire Village, 6–12 kişilik gizli rol oyunu olarak planlanıyor. Reklam, ödeme, üyelik ve mağaza yoktur. Bu sürüm yalnız ortak geliştirme ortamını ve bağlantı kontrol ekranını içerir.
+Dört kişilik ekibin ücretsiz 2D çok oyunculu mobil oyun projesi. İlk mod Vampire Village, 6–12 kişilik gizli rol oyunu olarak planlanıyor. Reklam, ödeme, üyelik ve mağaza yoktur. Bu sürüm kayıt, giriş ve profil yönetimini içerir. [MS-02 sözleşmesi ve testler](docs/api-contract.md).
 
 ## Mimari ve sürümler
 
@@ -51,7 +51,7 @@ Kök .env Compose için, backend/.env yalnız yerel Java süreci için, mobile/.
 
 Compose dış portları kök .env içindeki POSTGRES_HOST_PORT=5438 ve BACKEND_HOST_PORT=8095 ile değişir. Container içindeki PostgreSQL 5432 ve Spring Boot 8080 portlarında kalır. Host üzerinden Java çalıştırırken backend/.env içinde DB_URL bağlantı portunu ve SERVER_PORT değerini eşleştirin. Mobil uygulamada mobile/.env içindeki EXPO_PUBLIC_API_URL_IOS ve EXPO_PUBLIC_API_URL_ANDROID adreslerinin portlarını da eşleştirin. EXPO_PUBLIC_API_URL doluysa iki platform için önceliklidir. Eski .env dosyalarında bu değeri boşaltın ve platform adreslerini örnekten alın.
 
-JWT_SECRET, LIVEKIT_API_KEY ve LIVEKIT_API_SECRET bu aşamada boş kalır. LIVEKIT_URL sunucunun bağlantı adresidir. Mobil pakette yalnız EXPO_PUBLIC_API_URL ve EXPO_PUBLIC_LIVEKIT_URL gibi herkese açık adresler bulunabilir. URL sonuna /api/v1 eklemeyin. Health bu ön ekin dışındadır.
+Local için JWT_SECRET boşsa her açılışta geçici anahtar üretilir. Prod için en az 32 rastgele baytlık bir JWT_SECRET sağlayın. LIVEKIT_API_KEY ve LIVEKIT_API_SECRET boş kalabilir. LIVEKIT_URL sunucunun bağlantı adresidir. Mobil pakette yalnız EXPO_PUBLIC_API_URL ve EXPO_PUBLIC_LIVEKIT_URL gibi herkese açık adresler bulunabilir. URL sonuna /api/v1 eklemeyin. Health bu ön ekin dışındadır.
 
 ## Docker ile çalıştırma
 
@@ -62,18 +62,18 @@ docker compose --env-file .env -f infra/compose.yaml ps
 docker compose --env-file .env -f infra/compose.yaml logs -f backend
 ```
 
-Container başladıktan sonra uygulamanın hazır olması zaman alabilir. Log izlemeyi Ctrl+C ile kapatın. [Health](http://localhost:8095/actuator/health) UP dönmeli. [Swagger UI](http://localhost:8095/swagger-ui/index.html) ve [OpenAPI JSON](http://localhost:8095/v3/api-docs) yalnız local profilinde açılır. İş endpoint'i bulunmadığı için Swagger işlem listesi boş olabilir.
+Container başladıktan sonra uygulamanın hazır olması zaman alabilir. Log izlemeyi Ctrl+C ile kapatın. [Health](http://localhost:8095/actuator/health) UP dönmeli. [Swagger UI](http://localhost:8095/swagger-ui/index.html) ve [OpenAPI JSON](http://localhost:8095/v3/api-docs) yalnız local profilinde açılır. Swagger’da kimlik ve profil işlemleri görünür.
 
 ```sh
 curl -fsS --retry 30 --retry-delay 2 --retry-all-errors http://localhost:8095/actuator/health
 curl -fsS http://localhost:8095/v3/api-docs
 curl -fsS http://localhost:8095/swagger-ui/index.html
 curl -i http://localhost:8095/api/v1/private
-docker compose --env-file .env -f infra/compose.yaml exec postgres psql -U midnight -d midnight -c "SELECT version, success FROM flyway_schema_history;"
+docker compose --env-file .env -f infra/compose.yaml exec postgres psql -U midnight -d midnight -c "SELECT version, success FROM public.flyway_schema_history;"
 docker compose --env-file .env -f infra/compose.yaml --profile voice down
 ```
 
-Son HTTP isteği 401 dönmeli. DB_USER değiştiyse psql kullanıcı adını güncelleyin. Flyway ilk açılışta public içinde geçmiş tablosunu ve V1 ile boş midnight şemasını oluşturur. Hibernate yalnız validate çalıştırır. Gelecek migration dosyaları backend/src/main/resources/db/migration/V2__aciklama.sql biçiminde olmalı. down kalıcı pgdata birimini korur. -v eklemek verileri siler.
+Son HTTP isteği 401 dönmeli. DB_USER değiştiyse psql kullanıcı adını güncelleyin. Flyway ilk açılışta public içinde geçmiş tablosunu ve V1 ile midnight şemasını, V2 ile kimlik tablolarını oluşturur. Hibernate yalnız validate çalıştırır. Gelecek migration dosyaları backend/src/main/resources/db/migration/V3__aciklama.sql biçiminde olmalı. down kalıcı pgdata birimini korur. -v eklemek verileri siler.
 
 ## Backend'i IDE veya terminalden çalıştırma
 
@@ -85,7 +85,7 @@ cd backend
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
-PowerShell'de ` .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"` kullanın. IDE çalışma dizini backend, profil local olmalı. Varsayılan profil prod, bağlantı bilgileri ortamdan sağlanır. Testler kendi geçici veritabanını kullanır. Prod ile local profillerini birleştirmeyin. Kimlik doğrulama eklenene kadar korumalı yollar kapalıdır.
+PowerShell'de ` .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"` kullanın. IDE çalışma dizini backend, profil local olmalı. Varsayılan profil prod, bağlantı bilgileri ortamdan sağlanır. Testler kendi geçici veritabanını kullanır. Prod ile local profillerini birleştirmeyin. Profil yolları Bearer JWT gerektirir.
 
 ## iOS development build
 
@@ -99,7 +99,7 @@ xcrun simctl list devices available
 npm run ios
 ```
 
-İlk açılışta gerekirse Simulator menüsünden bir iPhone seçin. Sonraki oturumlarda `npm start` ve i tuşunu kullanın. Cihazda “Bağlı” durumunu kontrol edin. Simülatörde Safari üzerinden http://localhost:8095/actuator/health adresini de sınayın.
+İlk açılışta gerekirse Simulator menüsünden bir iPhone seçin. Sonraki oturumlarda `npm start` ve i tuşunu kullanın. Kayıt veya giriş sonrası menüde bağlantıyı kontrol edin. Simülatörde Safari üzerinden http://localhost:8095/actuator/health adresini de sınayın.
 
 Expo SDK 58 ve expo-modules-jsi 58.0.24 için [Expo #52754](https://github.com/expo/expo/issues/52754) düzeltmesi npm postinstall sırasında scripts/patch-expo-jsi.cjs ile uygulanır. Script yalnız beklenen kaynak dosyasını değiştirir. `--ignore-scripts` kullanıldıysa `npm run postinstall` çalıştırın. Sürüm değişirse resmî düzeltmeyi kontrol edip yamayı yeniden değerlendirin. Swift güvenlik kontrolleri açık kalır.
 
@@ -118,7 +118,7 @@ npm run android
 - Android emülatöründe örnek adres http://10.0.2.2:8095, iOS simülatöründe http://localhost:8095 kullanılır.
 - Android USB için `adb reverse tcp:8095 tcp:8095` çalıştırıp mobile/.env içinde EXPO_PUBLIC_API_URL=http://127.0.0.1:8095 ayarlayın.
 - Gerçek cihazda Wi-Fi için güvenilir aynı ağa bağlanın. Kök .env içine BACKEND_BIND=0.0.0.0 ekleyip Compose up komutunu tekrarlayın. Bilgisayarın LAN IP adresini ipconfig, ip addr veya macOS Ağ ayarlarından bulun. Örneğin EXPO_PUBLIC_API_URL=http://192.168.1.20:8095 kullanın. Güvenlik duvarında yalnız özel ağda 8095 ve Metro erişimine izin verin. Telefon tarayıcısından /actuator/health yolunu deneyin. İşiniz bitince BACKEND_BIND satırını kaldırıp servisi yeniden oluşturun.
-- Adres değişince Metro'yu `npm start -- --clear` ile yeniden başlatın. Ekranda Bağlı görünmeli. Backend'i durdurup Tekrar kontrol et düğmesini deneyin. Ardından servisi açıp tekrar deneyin.
+- Adres değişince Metro'yu `npm start -- --clear` ile yeniden başlatın. Girişten sonra bağlantı düğmesine dokunun. Backend'i durdurup tekrar deneyin. Ardından servisi açıp tekrar deneyin.
 
 ### LiveKit
 
@@ -133,7 +133,7 @@ Geliştirme sunucusu --dev ile çalışır. Portlar host üzerinde loopback ile 
 npm install @livekit/react-native @livekit/react-native-expo-plugin @livekit/react-native-webrtc @config-plugins/react-native-webrtc livekit-client
 ```
 
-Bu komut mobile içinde çalıştırılır. Paketler eklendikten sonra mobile/.env içinde ENABLE_LIVEKIT_NATIVE=1 ile app.config.js eklentilerini açın. `npx expo config --type prebuild` ile denetleyip development build'i yenileyin. Bu adımlar mevcut durum ekranı için gerekli değildir.
+Bu komut mobile içinde çalıştırılır. Paketler eklendikten sonra mobile/.env içinde ENABLE_LIVEKIT_NATIVE=1 ile app.config.js eklentilerini açın. `npx expo config --type prebuild` ile denetleyip development build'i yenileyin. Bu adımlar kimlik ekranları için gerekli değildir.
 
 ## Test ve ekip akışı
 

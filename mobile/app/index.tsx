@@ -1,48 +1,28 @@
-import { useEffect, useState } from "react";
-import { Button, Text, View } from "react-native";
+import { useState } from "react";
 import { checkHealth } from "../src/services/api";
-
-export default function Foundation() {
-  const [attempt, setAttempt] = useState(0);
-  const [status, setStatus] = useState<string>();
-  useEffect(() => {
-    let active = true;
-    checkHealth().then((result) => {
-      if (active) setStatus(result);
-    });
-    return () => {
-      active = false;
-    };
-  }, [attempt]);
-
+import { router } from "expo-router";
+import { profile, useSession } from "../src/features/identity/session";
+import { Action, Frame, useTask } from "../src/features/identity/ui";
+export default function Menu() {
+  const { user } = useSession();
+  const [health, setHealth] = useState("");
+  const task = useTask();
   return (
-    <View
-      style={{
-        flex: 1,
-        justifyContent: "center",
-        padding: 28,
-        gap: 14,
-        backgroundColor: "#101426",
-      }}
-    >
-      <Text style={{ color: "#ffffff", fontSize: 30, fontWeight: "700" }}>
-        Midnight Society
-      </Text>
-      <Text style={{ color: "#bbaaff", marginBottom: 24 }}>
-        Project Foundation
-      </Text>
-      <Text style={{ color: "white" }}>Application Status · Çalışıyor</Text>
-      <Text accessibilityLiveRegion="polite" style={{ color: "white" }}>
-        Backend Connection Status · {status ?? "Kontrol ediliyor…"}
-      </Text>
-      <Button
-        title="Tekrar kontrol et"
-        disabled={!status}
-        onPress={() => {
-          setStatus(undefined);
-          setAttempt((n) => n + 1);
-        }}
+    <Frame title={"Hoş geldin, " + user?.username} {...task}>
+      <Action
+        label="Profilim"
+        onPress={() =>
+          task.run(async () => {
+            await profile();
+            router.navigate("/profile");
+          })
+        }
       />
-    </View>
+      <Action
+        secondary
+        label={health ? "Bağlantı · " + health : "Bağlantıyı kontrol et"}
+        onPress={() => task.run(async () => setHealth(await checkHealth()))}
+      />
+    </Frame>
   );
 }

@@ -17,14 +17,16 @@ public class ApiExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> handle(Exception exception) {
         HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR;
-        if (exception instanceof ErrorResponse error) {
+        if (exception instanceof org.springframework.dao.DataIntegrityViolationException) {
+            status = HttpStatus.CONFLICT;
+        } else if (exception instanceof ErrorResponse error) {
             status = HttpStatus.valueOf(error.getStatusCode().value());
         } else if (exception instanceof HttpMessageNotReadableException) {
             status = HttpStatus.BAD_REQUEST;
         }
         ApiError body = ApiError.of(status.name(), status.getReasonPhrase());
         if (status.is5xxServerError()) {
-            log.error("Request failed [{}]", body.requestId(), exception);
+            log.error("Request failed [{}] {}", body.requestId(), exception.getClass().getSimpleName());
         }
         return ResponseEntity.status(status).body(body);
     }

@@ -13,6 +13,7 @@ spring:
     hibernate:
       ddl-auto: validate
   flyway:
+    default-schema: public
     enabled: true
     clean-disabled: true
 management:
@@ -22,3 +23,7 @@ springdoc:
   api-docs.enabled: false
   swagger-ui.enabled: false
   paths-to-match: /api/v1/**
+identity:
+  secret: ${JWT_SECRET:}
+  access-ttl: ${JWT_ACCESS_TTL:15m}
+  refresh-ttl: ${JWT_REFRESH_TTL:7d}
